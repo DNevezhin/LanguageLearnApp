@@ -11,5 +11,7 @@
         public List<Progress> Progresses { get; set; } = new List<Progress>();
 
         public List<ChatMessage> Messages { get; set; } = new List<ChatMessage>();
+
+        public List<UserLessonProgress> LessonProgresses { get; set; } = new List<UserLessonProgress>();
     }
 }

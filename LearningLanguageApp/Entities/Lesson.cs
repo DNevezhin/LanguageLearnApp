@@ -14,5 +14,7 @@
 
         public List<Task> Tasks { get; set; } = new List<Task>();
 
+        public List<UserLessonProgress> LessonProgresses { get; set; } = new List<UserLessonProgress>();
+
     }
 }

@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LearningLanguageApp.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261024171331_InitialCreate")]
+    [Migration("20261216025609_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -103,6 +103,9 @@ namespace LearningLanguageApp.Migrations
 
                     b.Property<bool>("IsSolved")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("SolutionCode")
+                        .HasColumnType("text");
 
                     b.Property<Guid>("TaskId")
                         .HasColumnType("uuid");

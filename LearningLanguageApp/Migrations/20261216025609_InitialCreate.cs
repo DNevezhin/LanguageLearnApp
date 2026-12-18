@@ -109,7 +109,8 @@ namespace LearningLanguageApp.Migrations
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     UserId = table.Column<Guid>(type: "uuid", nullable: false),
                     TaskId = table.Column<Guid>(type: "uuid", nullable: false),
-                    IsSolved = table.Column<bool>(type: "boolean", nullable: false)
+                    IsSolved = table.Column<bool>(type: "boolean", nullable: false),
+                    SolutionCode = table.Column<string>(type: "text", nullable: true)
                 },
                 constraints: table =>
                 {

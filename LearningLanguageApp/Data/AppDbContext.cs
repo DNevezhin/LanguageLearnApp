@@ -1,5 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
-using LearningLanguageApp.Entities;
+﻿using LearningLanguageApp.Entities;
+using Microsoft.EntityFrameworkCore;
+using System.Reflection.Emit;
 
 namespace LearningLanguageApp.Data
 
@@ -21,5 +22,16 @@ namespace LearningLanguageApp.Data
         public DbSet<Language> Languages { get; set; }
 
         public DbSet<ChatMessage> ChatMessages {  get; set; }
+
+        public DbSet<UserLessonProgress> UserLessons { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<UserLessonProgress>()
+                .HasIndex(x => new { x.UserId, x.LessonId })
+                .IsUnique();
+        }
     }
 }

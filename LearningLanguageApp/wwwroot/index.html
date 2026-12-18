@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
     <main id="authSection" class="auth-screen">
@@ -79,7 +79,7 @@
                 <span>lingua<span class="brand-period">.</span></span>
             </a>
             <div class="topbar-center"><span class="topbar-indicator"></span> YOUR LEARNING WORKSPACE</div>
-            <div class="topbar-user"><span class="user-avatar">U</span><span class="user-label">Мой кабинет</span></div>
+            <button class="account-trigger" id="accountTrigger" onclick="toggleAccount()" type="button"><span class="user-avatar" id="userAvatar">U</span><span class="user-label" id="userLabel">Мой кабинет</span></button>
         </header>
 
         <div class="workspace">
@@ -104,61 +104,89 @@
             </aside>
 
             <section class="content-area">
-                <div class="content-topline">
-                    <div><span class="eyebrow">LEARNING SPACE</span><h1 class="page-title">Место для роста</h1></div>
-                    <div class="workspace-chip"><span class="status-dot"></span> Учебная сессия</div>
-                </div>
-
-                <div id="noLessonSelected" class="empty-state">
-                    <div class="empty-illustration"><span>文</span><span class="empty-spark">✦</span></div>
-                    <span class="eyebrow">READY WHEN YOU ARE</span>
-                    <h2>С чего начнём?</h2>
-                    <p>Выберите язык и урок в боковой панели,<br class="desktop-break"> чтобы продолжить обучение.</p>
-                </div>
-
-                <div id="lessonContent" class="lesson-layout hidden">
-                    <section class="lesson-main">
-                        <div class="lesson-header">
-                            <span class="eyebrow">ТЕКУЩИЙ УРОК</span>
-                            <h2 id="lessonTitle"></h2>
-                        </div>
-                        <div class="panel theory-panel">
-                            <div class="panel-heading"><span class="panel-icon">✧</span><h3>Теория</h3></div>
-                            <div id="lessonTheory" class="theory-content"></div>
-                        </div>
-                        <div class="panel task-panel">
-                            <div class="panel-heading"><span class="panel-icon task-icon">⌘</span><h3>Практическое задание</h3></div>
-                            <p id="taskDescription" class="task-description"></p>
-                            <input type="hidden" id="currentTaskId" value="">
-                            <label for="codeInput" class="form-label code-label">Ваше решение</label>
-                            <textarea id="codeInput" class="form-control code-editor" rows="9" spellcheck="false" placeholder="// Напишите свой код здесь..."></textarea>
-                            <div class="editor-footer"><span><span class="editor-dot"></span> Редактор кода</span><span>Ваш прогресс сохраняется в процессе обучения</span></div>
-                            <button onclick="checkCode()" class="btn btn-primary check-code-btn"><span>✦</span> Проверить код через ИИ</button>
-                        </div>
+                <div id="dashboardView" class="dashboard-view hidden">
+                    <div class="dashboard-welcome">
+                        <div><span class="eyebrow">YOUR LEARNING OVERVIEW</span><h1>Мой прогресс</h1><p>Привет, <strong id="dashboardUserName">Пользователь</strong>! Вот как проходит твоё обучение.</p></div>
+                        <span class="workspace-chip"><span class="status-dot"></span> Личный кабинет</span>
+                    </div>
+                    <div class="dashboard-stats">
+                        <article class="dashboard-stat"><span>Завершено уроков</span><strong id="dashboardCompletedLessons">0</strong><small>За всё время в этом сеансе</small></article>
+                        <article class="dashboard-stat"><span>Всего уроков</span><strong id="dashboardTotalLessons">—</strong><small>В загруженных программах</small></article>
+                        <article class="dashboard-stat"><span>Общий прогресс</span><strong id="dashboardProgress">—</strong><small>Доля завершённых уроков</small></article>
+                    </div>
+                    <section class="dashboard-section dashboard-overall">
+                        <div class="dashboard-section-heading"><h2>Общий прогресс обучения</h2><span>Все языки</span></div>
+                        <div class="dashboard-progress-track"><div id="dashboardProgressBar" class="dashboard-progress-fill" style="width:0%"></div></div>
                     </section>
+                    <section class="dashboard-section dashboard-task-stat">
+                        <div class="dashboard-section-heading"><h2>Статистика задач</h2></div>
+                        <p class="dashboard-note">Подсчёт успешно решённых задач подключим следующим этапом через отдельный endpoint статистики. <strong>Сейчас здесь не показываем выдуманные числа.</strong></p>
+                    </section>
+                </div>
+                <div id="learningView">
+                    <div class="content-topline">
+                        <div><span class="eyebrow">LEARNING SPACE</span><h1 class="page-title">Место для роста</h1></div>
+                        <div class="workspace-chip"><span class="status-dot"></span> Учебная сессия</div>
+                    </div>
 
-                    <aside class="mentor-panel">
-                        <div class="mentor-header">
-                            <div class="mentor-avatar">✦</div>
-                            <div><h3>AI-ментор</h3><span><span class="status-dot"></span> Готов помочь</span></div>
-                            <button onclick="clearChat()" class="clear-chat-btn" title="Очистить историю" aria-label="Очистить историю">↻</button>
-                        </div>
-                        <div class="mentor-intro"><span class="eyebrow">YOUR STUDY COMPANION</span><p>Задавайте вопросы по уроку, просите объяснить сложные моменты или обсудите своё решение.</p></div>
-                        <div id="chatMessages" class="chat-box">
-                            <div class="mentor-welcome"><span>✦</span><p>Привет! Я помогу разобраться с темой. С чего начнём?</p></div>
-                        </div>
-                        <div class="chat-composer">
-                            <input type="text" id="chatInput" class="form-control" placeholder="Напишите сообщение..." onkeypress="handleKeyPress(event)">
-                            <button onclick="sendChatMessage()" class="send-chat-btn" aria-label="Отправить сообщение">↑</button>
-                        </div>
-                        <p class="chat-hint">Enter — отправить сообщение</p>
-                    </aside>
+                    <div id="noLessonSelected" class="empty-state">
+                        <div class="empty-illustration"><span>文</span><span class="empty-spark">✦</span></div>
+                        <span class="eyebrow">READY WHEN YOU ARE</span>
+                        <h2>С чего начнём?</h2>
+                        <p>Выберите язык и урок в боковой панели,<br class="desktop-break"> чтобы продолжить обучение.</p>
+                    </div>
+
+                    <div id="lessonContent" class="lesson-layout hidden">
+                        <section class="lesson-main">
+                            <div class="lesson-header">
+                                <span class="eyebrow">ТЕКУЩИЙ УРОК</span>
+                                <h2 id="lessonTitle"></h2>
+                            </div>
+                            <div class="panel theory-panel">
+                                <div class="panel-heading"><span class="panel-icon">✧</span><h3>Теория</h3></div>
+                                <div id="lessonTheory" class="theory-content"></div>
+                            </div>
+                            <div class="panel task-panel">
+                                <div class="panel-heading"><span class="panel-icon task-icon">⌘</span><h3>Практическое задание</h3></div>
+                                <p id="taskDescription" class="task-description"></p>
+                                <input type="hidden" id="currentTaskId" value="">
+                                <label for="codeInput" class="form-label code-label">Ваше решение</label>
+                                <textarea id="codeInput" class="form-control code-editor" rows="9" spellcheck="false" placeholder="// Напишите свой код здесь..."></textarea>
+                                <div class="editor-footer"><span><span class="editor-dot"></span> Редактор кода</span><span>Ваш прогресс сохраняется в процессе обучения</span></div>
+                                <button onclick="checkCode()" class="btn btn-primary check-code-btn"><span>✦</span> Проверить код через ИИ</button>
+                            </div>
+                            <div class="lesson-completion">
+                                <button id="completeLessonBtn"
+                                        onclick="completeLesson()"
+                                        class="btn btn-primary">
+                                    Отметить урок пройденным
+                                </button>
+                            </div>
+                        </section>
+
+                        <aside class="mentor-panel">
+                            <div class="mentor-header">
+                                <div class="mentor-avatar">✦</div>
+                                <div><h3>AI-ментор</h3><span><span class="status-dot"></span> Готов помочь</span></div>
+                                <button onclick="clearChat()" class="clear-chat-btn" title="Очистить историю" aria-label="Очистить историю">↻</button>
+                            </div>
+                            <div class="mentor-intro"><span class="eyebrow">YOUR STUDY COMPANION</span><p>Задавайте вопросы по уроку, просите объяснить сложные моменты или обсудите своё решение.</p></div>
+                            <div id="chatMessages" class="chat-box">
+                                <div class="mentor-welcome"><span>✦</span><p>Привет! Я помогу разобраться с темой. С чего начнём?</p></div>
+                            </div>
+                            <div class="chat-composer">
+                                <input type="text" id="chatInput" class="form-control" placeholder="Напишите сообщение..." onkeypress="handleKeyPress(event)">
+                                <button onclick="sendChatMessage()" class="send-chat-btn" aria-label="Отправить сообщение">↑</button>
+                            </div>
+                            <p class="chat-hint">Enter — отправить сообщение</p>
+                        </aside>
+                    </div>
                 </div>
                 <footer class="workspace-footer"><span>LINGUA LEARNING PLATFORM</span><span>Учитесь в своём ритме <span class="footer-star">✦</span></span></footer>
             </section>
         </div>
     </main>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=3"></script>
 </body>
 </html>

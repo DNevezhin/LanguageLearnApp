@@ -1,5 +1,10 @@
 ﻿let token = '';
 let currentLessonId = '';
+const completedLessonIds = new Set();
+let availableLanguages = [];
+const lessonsByLanguage = new Map();
+let currentUserLogin = 'Пользователь';
+let currentView = 'learning';
 
 function showRegister() {
     document.getElementById('authSection').classList.add('hidden');
@@ -36,8 +41,12 @@ async function login() {
     if (response.ok) {
         const data = await response.json();
         token = data.token;
+        currentUserLogin = data.login || data.userName || login;
+        completedLessonIds.clear();
         document.getElementById('authSection').classList.add('hidden');
         document.getElementById('mainSection').classList.remove('hidden');
+        document.getElementById('userAvatar').textContent = currentUserLogin.charAt(0).toUpperCase();
+        document.getElementById('userLabel').textContent = currentUserLogin;
         loadLanguages();
     } else { alert("Неверный логин или пароль"); }
 }
@@ -48,6 +57,7 @@ async function loadLanguages() {
     });
     if (response.ok) {
         const languages = await response.json();
+        availableLanguages = languages;
         const select = document.getElementById('languageSelect');
         select.innerHTML = '<option value="">Выберите язык...</option>';
         languages.forEach(lang => {
@@ -56,6 +66,21 @@ async function loadLanguages() {
             option.text = lang.name;
             select.appendChild(option);
         });
+
+        // Загружаем программы всех языков, чтобы ЛК мог показать общий прогресс.
+        await Promise.all(languages.map(async lang => {
+            try {
+                const lessonsResponse = await fetch(`https://localhost:7084/api/lessons/language/${lang.id}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (lessonsResponse.ok) {
+                    lessonsByLanguage.set(String(lang.id), await lessonsResponse.json());
+                }
+            } catch (error) {
+                console.error(`Не удалось загрузить уроки языка ${lang.name}:`, error);
+            }
+        }));
+        renderDashboard();
     }
 }
 
@@ -67,17 +92,20 @@ async function loadLessons() {
     });
     if (response.ok) {
         const lessons = await response.json();
-        const list = document.getElementById('lessonsList');
-        list.innerHTML = '';
-        lessons.forEach(lesson => {
-            const li = document.createElement('li');
-            li.className = 'list-group-item list-group-item-action';
-            li.style.cursor = 'pointer';
-            li.innerText = lesson.title;
-            li.onclick = () => showLesson(lesson);
-            list.appendChild(li);
-        });
+        lessonsByLanguage.set(langId, lessons);
+        renderLessonsList(lessons);
     }
+}
+
+function updateCompleteLessonButton() {
+    const button = document.getElementById('completeLessonBtn');
+    if (!button) return;
+
+    const isCompleted = completedLessonIds.has(currentLessonId);
+    button.disabled = isCompleted;
+    button.textContent = isCompleted ? '✓ Урок пройден' : 'Отметить урок пройденным';
+    button.classList.toggle('btn-success', isCompleted);
+    button.classList.toggle('btn-primary', !isCompleted);
 }
 
 function showLesson(lesson) {
@@ -86,13 +114,141 @@ function showLesson(lesson) {
     currentLessonId = lesson.id;
     document.getElementById('lessonTitle').innerText = lesson.title;
     document.getElementById('lessonTheory').innerText = lesson.theory;
+    updateCompleteLessonButton();
     loadChatHistory(lesson.id);
+
     if (lesson.tasks && lesson.tasks.length > 0) {
         document.getElementById('taskDescription').innerText = lesson.tasks[0].description;
         document.getElementById('currentTaskId').value = lesson.tasks[0].id;
     } else {
         document.getElementById('taskDescription').innerText = "Задачи не найдены.";
+        document.getElementById('currentTaskId').value = '';
     }
+}
+
+async function completeLesson() {
+    if (!currentLessonId) {
+        alert('Сначала выберите урок.');
+        return;
+    }
+
+    const button = document.getElementById('completeLessonBtn');
+    if (completedLessonIds.has(currentLessonId)) return;
+
+    button.disabled = true;
+    button.textContent = 'Сохраняем...';
+
+    try {
+        const response = await fetch('https://localhost:7084/api/progress/complete-lesson', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ lessonId: currentLessonId })
+        });
+
+        if (response.ok) {
+            completedLessonIds.add(currentLessonId);
+            updateCompleteLessonButton();
+            refreshLessonsList();
+            renderDashboard();
+        } else {
+            const errorText = await response.text();
+            alert(errorText || 'Не удалось отметить урок пройденным.');
+            button.disabled = false;
+            button.textContent = 'Отметить урок пройденным';
+        }
+    } catch (error) {
+        console.error('Ошибка при завершении урока:', error);
+        alert('Не удалось связаться с сервером. Проверьте, запущен ли backend.');
+        button.disabled = false;
+        button.textContent = 'Отметить урок пройденным';
+    }
+}
+
+function refreshLessonsList() {
+    const langId = document.getElementById('languageSelect').value;
+    const lessons = lessonsByLanguage.get(langId) || [];
+    const list = document.getElementById('lessonsList');
+    if (!list) return;
+    Array.from(list.children).forEach((item, index) => {
+        const lesson = lessons[index];
+        if (lesson) item.innerText = lesson.title + (completedLessonIds.has(lesson.id) ? '  ✓' : '');
+    });
+}
+
+async function openDashboardLesson(languageId, lessonId) {
+    document.getElementById('languageSelect').value = languageId;
+    showLearning();
+    let lessons = lessonsByLanguage.get(String(languageId)) || [];
+    if (!lessons.length) {
+        await loadLessons();
+        lessons = lessonsByLanguage.get(String(languageId)) || [];
+    } else {
+        renderLessonsList(lessons);
+    }
+    const lesson = lessons.find(item => String(item.id) === String(lessonId));
+    if (lesson) showLesson(lesson);
+}
+
+function renderLessonsList(lessons) {
+    const list = document.getElementById('lessonsList');
+    list.innerHTML = '';
+    lessons.forEach(lesson => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item list-group-item-action';
+        li.textContent = lesson.title + (completedLessonIds.has(lesson.id) ? '  ✓' : '');
+        li.addEventListener('click', () => {
+            if (currentView === 'dashboard') showLearning();
+            showLesson(lesson);
+            Array.from(list.children).forEach(item => item.classList.remove('active'));
+            li.classList.add('active');
+        });
+        list.appendChild(li);
+    });
+}
+
+function showLearning() {
+    currentView = 'learning';
+    document.body.classList.remove('dashboard-active');
+    document.getElementById('dashboardView').classList.add('hidden');
+    document.getElementById('learningView').classList.remove('hidden');
+    document.getElementById('userLabel').textContent = 'Мой кабинет';
+    const trigger = document.getElementById('accountTrigger');
+    trigger.onclick = toggleAccount;
+    trigger.disabled = false;
+}
+
+function showDashboard() {
+    currentView = 'dashboard';
+    document.body.classList.add('dashboard-active');
+    document.getElementById('learningView').classList.add('hidden');
+    document.getElementById('dashboardView').classList.remove('hidden');
+    document.getElementById('userLabel').textContent = currentUserLogin;
+    const trigger = document.getElementById('accountTrigger');
+    trigger.onclick = null;
+    trigger.disabled = true;
+    renderDashboard();
+}
+
+function toggleAccount() {
+    if (currentView === 'dashboard') showLearning();
+    else showDashboard();
+}
+
+function renderDashboard() {
+    const totalLessons = availableLanguages.reduce((sum, language) => {
+        return sum + (lessonsByLanguage.get(String(language.id)) || []).length;
+    }, 0);
+    const completedTotal = completedLessonIds.size;
+    document.getElementById('dashboardUserName').textContent = currentUserLogin;
+    document.getElementById('dashboardCompletedLessons').textContent = completedTotal;
+    document.getElementById('dashboardTotalLessons').textContent = totalLessons || '—';
+    document.getElementById('dashboardProgress').textContent = totalLessons ? `${Math.min(100, Math.round(completedTotal / totalLessons * 100))}%` : '—';
+    document.getElementById('dashboardProgressBar').style.width = totalLessons ? `${Math.min(100, completedTotal / totalLessons * 100)}%` : '0%';
+
+
 }
 
 function appendMessage(text, isUser) {

@@ -59,6 +59,41 @@ namespace LearningLanguageApp.Controllers
 
         }
 
+        [HttpPost("complete-lesson")]
+        public async Task<IActionResult> CompleteLesson(CompleteLessonDto dto)
+        {
+            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdString))
+            {
+                return Unauthorized();
+            }
+            var userId = Guid.Parse(userIdString);
+            var lessonExists = await _context.Lessons.AnyAsync(i => i.Id == dto.LessonId);
+            if (!lessonExists)
+            {
+                return NotFound("Урок не найден");
+            }
+            var lessonProggres = await _context.UserLessons
+                .FirstOrDefaultAsync(u => u.UserId == userId && u.LessonId == dto.LessonId);
+
+            if (lessonProggres != null)
+            {
+                return Ok("Урок уже завершён");
+            }
+
+            lessonProggres = new UserLessonProgress
+            {
+                UserId = userId,
+                LessonId = dto.LessonId,
+                CompletedAt = DateTime.UtcNow,
+            };
+            _context.Add(lessonProggres);
+
+            await _context.SaveChangesAsync();
+
+            return Ok("Урок успешно завершён");
+        }
+
 
     }
 }

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LearningLanguageApp.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261025192720_AddSolutionCodeToProgress")]
-    partial class AddSolutionCodeToProgress
+    [Migration("20261218104956_AddUserLessonProgress")]
+    partial class AddUserLessonProgress
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -104,6 +104,9 @@ namespace LearningLanguageApp.Migrations
                     b.Property<bool>("IsSolved")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("SolutionCode")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("TaskId")
                         .HasColumnType("uuid");
 
@@ -156,6 +159,30 @@ namespace LearningLanguageApp.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("LearningLanguageApp.Entities.UserLessonProgress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LessonId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserLessons");
                 });
 
             modelBuilder.Entity("LearningLanguageApp.Entities.ChatMessage", b =>
@@ -216,6 +243,25 @@ namespace LearningLanguageApp.Migrations
                     b.Navigation("Lesson");
                 });
 
+            modelBuilder.Entity("LearningLanguageApp.Entities.UserLessonProgress", b =>
+                {
+                    b.HasOne("LearningLanguageApp.Entities.Lesson", "Lesson")
+                        .WithMany("LessonProgresses")
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LearningLanguageApp.Entities.User", "User")
+                        .WithMany("LessonProgresses")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lesson");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("LearningLanguageApp.Entities.Language", b =>
                 {
                     b.Navigation("Lessons");
@@ -223,6 +269,8 @@ namespace LearningLanguageApp.Migrations
 
             modelBuilder.Entity("LearningLanguageApp.Entities.Lesson", b =>
                 {
+                    b.Navigation("LessonProgresses");
+
                     b.Navigation("Tasks");
                 });
 
@@ -233,6 +281,8 @@ namespace LearningLanguageApp.Migrations
 
             modelBuilder.Entity("LearningLanguageApp.Entities.User", b =>
                 {
+                    b.Navigation("LessonProgresses");
+
                     b.Navigation("Messages");
 
                     b.Navigation("Progresses");

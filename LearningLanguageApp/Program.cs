@@ -14,7 +14,9 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddSingleton<OllamaSharp.OllamaApiClient>(a =>
-    new OllamaSharp.OllamaApiClient(new Uri("http://localhost:11434"), "qwen2.5-coder:7b"));
+    new OllamaSharp.OllamaApiClient(
+        new Uri("http://localhost:11434"),
+        "qwen2.5-coder:14b"));
 
 builder.Services.AddScoped<IAiService, OllamaAiService>();
 builder.Services.AddScoped<ILessonService, LessonService>();
@@ -58,114 +60,90 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-using(var scope = app.Services.CreateScope()){
-    var context= scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-    if (!context.Lessons.Any())
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    var options = new System.Text.Json.JsonSerializerOptions
     {
-        var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var charpJson = await File.ReadAllTextAsync("SeedData/csharp_lessons.json");
-        var pythonJson = await File.ReadAllTextAsync("SeedData/python_lessons.json");
-        var cppJson = await File.ReadAllTextAsync("SeedData/cpp_lessons.json");
-        var csharpLessons=System.Text.Json.JsonSerializer.Deserialize<List<SeedLessonDto>>(charpJson,options);
-        var pythonLessons = System.Text.Json.JsonSerializer.Deserialize<List<SeedLessonDto>>(pythonJson,options);
-        var cppLessons=System.Text.Json.JsonSerializer.Deserialize<List<SeedLessonDto>>(cppJson, options);
-        var csharpLang = context.Languages.FirstOrDefault(l => l.Name == "C#");
-        var pythonLang = context.Languages.FirstOrDefault(l => l.Name == "Python");
-        var cppLang = context.Languages.FirstOrDefault(l => l.Name == "C++");
-        if (csharpLang == null)
-        {
-            csharpLang = new LearningLanguageApp.Entities.Language { Id = Guid.NewGuid(), Name = "C#" };
-            context.Languages.Add(csharpLang);
-        }
-        if (pythonLang == null)
-        {
-            pythonLang = new LearningLanguageApp.Entities.Language { Id = Guid.NewGuid(), Name = "Python" };
-            context.Languages.Add(pythonLang);
-        }
-        if (cppLang == null)
-        {
-            cppLang = new LearningLanguageApp.Entities.Language { Id = Guid.NewGuid(), Name = "C++" };
-            context.Languages.Add(cppLang);
-        }
-        if(csharpLessons != null)
-        {
-            foreach (var l in csharpLessons!)
-            {
-                var newLessonsId= Guid.NewGuid();
-                var lesson = new LearningLanguageApp.Entities.Lesson
-                {
-                    Id=newLessonsId,
-                    Title=l.Title,
-                    Theory=l.Theory,
-                    LanguageId=csharpLang.Id
-                };
-                context.Lessons.Add(lesson);
+        PropertyNameCaseInsensitive = true
+    };
 
-                foreach (var t in l.Tasks)
+    var files = new[]
+    {
+        ("SeedData/csharp_lessons.json", "C#"),
+        ("SeedData/python_lessons.json", "Python"),
+        ("SeedData/cpp_lessons.json", "C++")
+    };
+    foreach (var (filePath, languageName) in files)
+    {
+        var json = await File.ReadAllTextAsync(filePath);
+        var lessons = System.Text.Json.JsonSerializer
+            .Deserialize<List<SeedLessonDto>>(json, options);
+
+        if (lessons == null)
+            continue;
+
+        var language = await context.Languages
+            .FirstOrDefaultAsync(x => x.Name == languageName);
+
+        if (language == null)
+        {
+            language = new LearningLanguageApp.Entities.Language
+            {
+                Id = Guid.NewGuid(),
+                Name = languageName
+            };
+
+            context.Languages.Add(language);
+            await context.SaveChangesAsync();
+        }
+
+        foreach (var item in lessons)
+        {
+            var lesson = await context.Lessons
+                .Include(x => x.Tasks)
+                .FirstOrDefaultAsync(x =>
+                    x.Title == item.Title &&
+                    x.LanguageId == language.Id);
+
+            if (lesson == null)
+            {
+                lesson = new LearningLanguageApp.Entities.Lesson
+                {
+                    Id = Guid.NewGuid(),
+                    Title = item.Title,
+                    Theory = item.Theory,
+                    LanguageId = language.Id
+                };
+
+                context.Lessons.Add(lesson);
+            }
+            else
+            {
+                lesson.Theory = item.Theory;
+            }
+
+            foreach (var taskItem in item.Tasks)
+            {
+                var taskExists = lesson.Tasks.Any(x =>
+                    x.Description == taskItem.Description);
+
+                if (!taskExists)
                 {
                     var task = new LearningLanguageApp.Entities.Task
                     {
                         Id = Guid.NewGuid(),
-                        Description = t.Description,
-                        LessonId = newLessonsId,
+                        Description = taskItem.Description,
+                        LessonId = lesson.Id
                     };
-                    context.Tasks.Add(task);
-                }
-            }
-        }
-        if (pythonLessons != null)
-        {
-            foreach (var l in pythonLessons!)
-            {
-                var newLessonsId = Guid.NewGuid();
-                var lesson = new LearningLanguageApp.Entities.Lesson
-                {
-                    Id = newLessonsId,
-                    Title = l.Title,
-                    Theory = l.Theory,
-                    LanguageId = pythonLang.Id
-                };
-                context.Lessons.Add(lesson);
 
-                foreach (var t in l.Tasks)
-                {
-                    var task = new LearningLanguageApp.Entities.Task
-                    {
-                        Id = Guid.NewGuid(),
-                        Description = t.Description,
-                        LessonId = newLessonsId,
-                    };
                     context.Tasks.Add(task);
                 }
             }
         }
-        if (cppLang != null)
-        {
-            foreach (var l in cppLessons!)
-            {
-                var newLessonsId = Guid.NewGuid();
-                var lesson = new LearningLanguageApp.Entities.Lesson
-                {
-                    Id = newLessonsId,
-                    Title = l.Title,
-                    Theory = l.Theory,
-                    LanguageId = cppLang.Id
-                };
-                context.Lessons.Add(lesson);
 
-                foreach (var t in l.Tasks)
-                {
-                    var task = new LearningLanguageApp.Entities.Task
-                    {
-                        Id = Guid.NewGuid(),
-                        Description = t.Description,
-                        LessonId = newLessonsId,
-                    };
-                    context.Tasks.Add(task);
-                }
-            }
-        }
         await context.SaveChangesAsync();
     }
 }

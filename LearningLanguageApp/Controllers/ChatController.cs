@@ -5,11 +5,11 @@ using LearningLanguageApp.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.AI;
 using OllamaSharp;
 using OllamaSharp.Models.Chat;
 using System.Security.Claims;
 using System.Text;
+using OllamaChatRole = OllamaSharp.Models.Chat.ChatRole;
 
 namespace LearningLanguageApp.Controllers
 {
@@ -77,14 +77,13 @@ namespace LearningLanguageApp.Controllers
 
             history.Reverse();
 
-            var historyString = new StringBuilder();
-            foreach (var el in history)
+            var messages = history.Select(el => new Message
             {
-                string role = el.IsFromAi ? "Ментор" : "Пользователь";
-                historyString.AppendLine($"{role}: {el.Text}");
-            }
+                Role = el.IsFromAi ? OllamaChatRole.Assistant : OllamaChatRole.User,
+                Content = el.Text
+            }).ToList();
 
-            var answer = await _service.SendMessageAsync(historyString.ToString(),dto.Text);
+            var answer = await _service.SendMessageAsync(messages);
             string aiAnswer = answer;
 
             var aiMessage = new LearningLanguageApp.Entities.ChatMessage

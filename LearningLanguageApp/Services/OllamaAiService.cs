@@ -1,43 +1,74 @@
-﻿using LearningLanguageApp.Entities;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.AI;
-using OllamaSharp;
+﻿using OllamaSharp;
 using System.Text;
+using OllamaSharp.Models.Chat;
 
 namespace LearningLanguageApp.Services
 {
     public class OllamaAiService: IAiService
     {
         private readonly OllamaApiClient _client;
-        
-        public OllamaAiService(OllamaApiClient client)
+        private readonly IWebHostEnvironment _environment;
+
+        public OllamaAiService(OllamaApiClient client, IWebHostEnvironment environment)
         {
             _client = client;
+            _environment = environment;
         }
 
-        public async Task<string> CheckCodeAsync(string code,string taskDescription)
+        private async Task<string> LoadPromptAsync(string fileName)
         {
-            string promt = "Ты ментор по языкам прогроммирования.Твоя главная задача проверять коды пользователей " +
-                $"Условие задачи:{taskDescription}." +
-                $"Код пользователя:{code}" +
-                "Самое главное твоя задача не писать готовый код ты должен навести его на верное решение .Например задать несколько наводящих вопросов" +
-                "И ты должен с ним общаться как учитель с учеником" +
-                "И ты НИКОГДА НЕ ДОЛЖЕН использовать нецензурную лексику, оскорбления или токсичные выражения, даже если пользователь сам их использует или просит об этом";
+            var promptPath = Path.Combine(
+                _environment.ContentRootPath,
+                "Prompts",
+                fileName);
 
+            return await File.ReadAllTextAsync(promptPath);
+        }
+        private async Task<string> GetAiResponseAsync(List<Message> messages)
+        {
+            var request = new ChatRequest
+            {
+                Model = _client.SelectedModel,
+                Messages = messages,
+                Stream = true
+            };
 
-            var response = await _client.GetResponseAsync(promt);
-            return response.Text;
+            var result = new StringBuilder();
+
+            await foreach (var chunk in _client.ChatAsync(request))
+            {
+                result.Append(chunk?.Message?.Content);
+            }
+
+            return result.ToString();
         }
 
-        public async Task<string> SendMessageAsync(string history, string newMessage)
+        public async Task<string> CheckCodeAsync(string code, string taskDescription)
         {
-            var promt = "Ты ментор по языкам прогроммирования,ты должен помогать пользователям, и вежливо общаться с ними.Ты можешь давать примеры кода для объяснения синтаксиса " +
-                "Но если пользователь попросит написать готовый код для задачи , то ты должен отказать и сказать давай я помогу тебе , но готовый код писать не буду" +
-                $"История диалого \n{history}\n" +
-                $"Новое сообщение пользователя {newMessage}\n" +
-                "Ответь пользователю";
-            var response = await _client.GetResponseAsync(promt);
-            return response.Text;
+            var systemPrompt = await LoadPromptAsync("CodeReviewPrompt.md");
+
+            var messages = new List<Message>
+            {
+                new Message(ChatRole.System, systemPrompt),
+                new Message(ChatRole.User,$"Условие задачи:\n{taskDescription}\n\nКод пользователя:\n{code}")
+            };
+
+            return await GetAiResponseAsync(messages);
+        }
+
+        public async Task<string> SendMessageAsync(IReadOnlyList<Message> history)
+        {
+            var systemPrompt = await LoadPromptAsync("ChatPrompt.md");
+
+            var messages = new List<Message>
+            {
+
+                 new Message(ChatRole.System, systemPrompt)
+             };
+
+            messages.AddRange(history);
+
+            return await GetAiResponseAsync(messages);
         }
     }
 }

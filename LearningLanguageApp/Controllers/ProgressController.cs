@@ -94,6 +94,25 @@ namespace LearningLanguageApp.Controllers
             return Ok("Урок успешно завершён");
         }
 
+        [HttpGet("lessons")]
+        public async Task<IActionResult> GetCompletedLessons()
+        {
+            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdString))
+            {
+                return Unauthorized();
+            }
+            var userId = Guid.Parse(userIdString);
+            var lessons = await _context.UserLessons
+                .Where(u => u.UserId == userId)
+                .Select(u => new
+                {
+                    u.LessonId,
+                    u.CompletedAt
+                })
+                .ToListAsync();
+            return Ok(lessons);
+        }
 
     }
 }

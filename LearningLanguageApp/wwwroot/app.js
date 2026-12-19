@@ -43,21 +43,45 @@ async function login() {
         token = data.token;
         currentUserLogin = data.login || data.userName || login;
         completedLessonIds.clear();
+        lessonsByLanguage.clear();
+        currentLessonId = '';
         document.getElementById('authSection').classList.add('hidden');
         document.getElementById('mainSection').classList.remove('hidden');
         document.getElementById('userAvatar').textContent = currentUserLogin.charAt(0).toUpperCase();
         document.getElementById('userLabel').textContent = currentUserLogin;
-        loadLanguages();
+        await loadLanguages();
     } else { alert("Неверный логин или пароль"); }
 }
 
 async function loadLanguages() {
-    const response = await fetch('https://localhost:7084/api/languages', {
-        headers: { 'Authorization': `Bearer ${token}` }
-    });
-    if (response.ok) {
-        const languages = await response.json();
+    try {
+        // Загружаем языки и прогресс одновременно, но отображаем данные только после обоих запросов.
+        const [languagesResponse, progressResponse] = await Promise.all([
+            fetch('https://localhost:7084/api/languages', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            }),
+            fetch('https://localhost:7084/api/progress/lessons', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            })
+        ]);
+
+        if (!languagesResponse.ok) {
+            throw new Error('Не удалось загрузить список языков.');
+        }
+
+        if (!progressResponse.ok) {
+            throw new Error('Не удалось загрузить прогресс пользователя.');
+        }
+
+        const languages = await languagesResponse.json();
+        const completedLessons = await progressResponse.json();
+
         availableLanguages = languages;
+        completedLessonIds.clear();
+        completedLessons.forEach(item => {
+            completedLessonIds.add(String(item.lessonId));
+        });
+
         const select = document.getElementById('languageSelect');
         select.innerHTML = '<option value="">Выберите язык...</option>';
         languages.forEach(lang => {
@@ -67,23 +91,27 @@ async function loadLanguages() {
             select.appendChild(option);
         });
 
-        // Загружаем программы всех языков, чтобы ЛК мог показать общий прогресс.
+        // Загружаем уроки всех языков, чтобы ЛК мог показать общий прогресс.
         await Promise.all(languages.map(async lang => {
-            try {
-                const lessonsResponse = await fetch(`https://localhost:7084/api/lessons/language/${lang.id}`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (lessonsResponse.ok) {
-                    lessonsByLanguage.set(String(lang.id), await lessonsResponse.json());
-                }
-            } catch (error) {
-                console.error(`Не удалось загрузить уроки языка ${lang.name}:`, error);
+            const lessonsResponse = await fetch(`https://localhost:7084/api/lessons/language/${lang.id}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (!lessonsResponse.ok) {
+                throw new Error(`Не удалось загрузить уроки языка ${lang.name}.`);
             }
+
+            lessonsByLanguage.set(String(lang.id), await lessonsResponse.json());
         }));
+
         renderDashboard();
+        refreshLessonsList();
+        updateCompleteLessonButton();
+    } catch (error) {
+        console.error('Ошибка при загрузке данных пользователя:', error);
+        alert(error.message || 'Не удалось загрузить данные пользователя. Попробуйте войти ещё раз.');
     }
 }
-
 async function loadLessons() {
     const langId = document.getElementById('languageSelect').value;
     if (!langId) return;
